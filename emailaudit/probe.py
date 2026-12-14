@@ -23,7 +23,7 @@ BLOCKED_RE = re.compile('\\b5\\.7\\.\\d+\\b|spamhaus|blocked|blacklist|block ?li
 
 def _dead_text(code, text):
     return 500 <= code < 600 and bool(DEAD_RE.search(text)) and (not BLOCKED_RE.search(text))
-SESSION_RE = re.compile('too many|more than one recipient|null sender|bounces? (are|is) never|command rejected|\\bblocked\\b|blacklist|block ?list|spamhaus|\\bspam\\b|\\brbl\\b|dnsbl|reputation|client host|\\bhelo\\b|reverse dns|\\bptr\\b|\\bspf\\b|temporar|try again|\\brate|greylist|relay|\\bsender\\b|\\bauthenticat', re.I)
+SESSION_RE = re.compile('too many|more than one recipient|null sender|bounces? (are|is) never|command rejected|\\bblocked\\b|blacklist|block ?list|spamhaus|\\bspam\\b|\\brbl\\b|dnsbl|reputation|client host|\\bhelo\\b|reverse dns|\\bptr\\b|\\bspf\\b|temporar|try again|\\brate|greylist|relay|\\bsender\\b|\\bauthenticat|\\bpolicy\\b', re.I)
 
 def _control_refused(code, text):
     return 500 <= code < 600 and (not SESSION_RE.search(text))
