@@ -24,10 +24,16 @@ BLOCKED_RE = re.compile('\\b5\\.7\\.\\d+\\b|spamhaus|blocked|blacklist|block ?li
 def _dead_text(code, text):
     return 500 <= code < 600 and bool(DEAD_RE.search(text)) and (not BLOCKED_RE.search(text))
 SESSION_RE = re.compile('too many|more than one recipient|null sender|bounces? (are|is) never|command rejected|\\bblocked\\b|blacklist|block ?list|spamhaus|\\bspam\\b|\\brbl\\b|dnsbl|reputation|client host|\\bhelo\\b|reverse dns|\\bptr\\b|\\bspf\\b|temporar|try again|\\brate|greylist|relay|\\bsender\\b|\\bauthenticat|\\bpolicy\\b', re.I)
-CONTROL_DEAD_RE = re.compile("\\b5\\.1\\.10?\\b|user unknown|no such user|does(?: not|n't) exist|recipient address rejected|mailbox unavailable", re.I)
+CONTROL_DEAD_RE = re.compile("\\b5\\.1\\.10?\\b|user unknown|no such user|does(?: not|n't) exist", re.I)
+GATEWAY_DENY_RE = re.compile('access denied|denied|harvest|not (?:allowed|permitted)|prohibited|unauthori[sz]ed', re.I)
+M365_DBEB_RE = re.compile('\\b5\\.4\\.1\\b[^|]*recipient address rejected:\\s*access denied', re.I)
 
 def _control_refused(code, text):
-    return 500 <= code < 600 and bool(CONTROL_DEAD_RE.search(text)) and (not SESSION_RE.search(text))
+    if not 500 <= code < 600 or SESSION_RE.search(text):
+        return False
+    if M365_DBEB_RE.search(text):
+        return True
+    return bool(CONTROL_DEAD_RE.search(text)) and (not GATEWAY_DENY_RE.search(text))
 
 def smtp_probe(addr, timeout=20):
     try:
