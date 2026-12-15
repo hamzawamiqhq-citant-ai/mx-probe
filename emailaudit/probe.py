@@ -24,9 +24,10 @@ BLOCKED_RE = re.compile('\\b5\\.7\\.\\d+\\b|spamhaus|blocked|blacklist|block ?li
 def _dead_text(code, text):
     return 500 <= code < 600 and bool(DEAD_RE.search(text)) and (not BLOCKED_RE.search(text))
 SESSION_RE = re.compile('too many|more than one recipient|null sender|bounces? (are|is) never|command rejected|\\bblocked\\b|blacklist|block ?list|spamhaus|\\bspam\\b|\\brbl\\b|dnsbl|reputation|client host|\\bhelo\\b|reverse dns|\\bptr\\b|\\bspf\\b|temporar|try again|\\brate|greylist|relay|\\bsender\\b|\\bauthenticat|\\bpolicy\\b', re.I)
+CONTROL_DEAD_RE = re.compile("\\b5\\.1\\.10?\\b|user unknown|no such user|does(?: not|n't) exist|recipient address rejected|mailbox unavailable", re.I)
 
 def _control_refused(code, text):
-    return 500 <= code < 600 and (not SESSION_RE.search(text))
+    return 500 <= code < 600 and bool(CONTROL_DEAD_RE.search(text)) and (not SESSION_RE.search(text))
 
 def smtp_probe(addr, timeout=20):
     try:
@@ -105,7 +106,7 @@ def _probe(addr, timeout):
                     note = f' [control asked again on a fresh session; first try {first}]'
                     if not 400 <= c2 < 500:
                         break
-            line = f'{host}: target {c1} {t1[:140]} | control {c2} {t2[:80]}{note}'
+            line = f"[asked live {time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())}Z] {host}: target {c1} {t1[:140]} | control {c2} {t2[:80]}{note}"
             if c1 in (250, 251):
                 if c2 in (250, 251):
                     return ('catch_all', line)
