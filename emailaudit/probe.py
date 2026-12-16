@@ -27,12 +27,14 @@ SESSION_RE = re.compile('too many|more than one recipient|null sender|bounces? (
 CONTROL_DEAD_RE = re.compile("\\b5\\.1\\.10?\\b|user unknown|no such user|does(?: not|n't) exist", re.I)
 GATEWAY_DENY_RE = re.compile('access denied|denied|harvest|not (?:allowed|permitted)|prohibited|unauthori[sz]ed', re.I)
 M365_DBEB_RE = re.compile('\\b5\\.4\\.1\\b[^|]*recipient address rejected:\\s*access denied', re.I)
+M365_MX_HOSTS = ('.protection.outlook.com', '.mx.microsoft')
 
-def _control_refused(code, text):
+def _control_refused(code, text, host=None):
     if not 500 <= code < 600 or SESSION_RE.search(text):
         return False
     if M365_DBEB_RE.search(text):
-        return True
+        h = (host or '').strip().rstrip('.').lower()
+        return bool(h) and h.endswith(M365_MX_HOSTS)
     return bool(CONTROL_DEAD_RE.search(text)) and (not GATEWAY_DENY_RE.search(text))
 
 def smtp_probe(addr, timeout=20):
@@ -116,7 +118,7 @@ def _probe(addr, timeout):
             if c1 in (250, 251):
                 if c2 in (250, 251):
                     return ('catch_all', line)
-                return ('exists' if _control_refused(c2, t2) else 'unknown', line)
+                return ('exists' if _control_refused(c2, t2, host) else 'unknown', line)
             if _dead_text(c1, t1):
                 return ('dead', line)
             return ('unknown', line)
