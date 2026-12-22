@@ -18,8 +18,15 @@ def port25_shut(ttl=600):
             continue
     _P25.update(at=now, shut=shut)
     return shut
-DEAD_RE = re.compile("\\b5\\.1\\.(0|1|10)\\b|\\b5\\.2\\.1\\b|AS\\(201806281\\)|does ?n[o']t exist|no such user|user unknown|unknown user|recipient not found|address rejected|invalid recipient|mailbox (is )?(unavailable|disabled|not found)|account (is )?(disabled|inactive)|undeliverable address|not a valid mailbox|no mailbox here", re.I)
+DEAD_RE = re.compile("\\b5\\.1\\.(0|1|10)\\b|\\b5\\.2\\.1\\b|AS\\(201806281\\)|does ?n[o']t exist|no such user|user unknown|unknown user|not listed in domino|recipient not found|address rejected|invalid recipient|mailbox (is )?(unavailable|disabled|not found)|account (is )?(disabled|inactive)|undeliverable address|not a valid mailbox|no mailbox here", re.I)
+DNS_DEAD_RE = re.compile('\\(NXDOMAIN\\)|publishes a null MX|no MX and no A', re.I)
 BLOCKED_RE = re.compile('\\b5\\.7\\.\\d+\\b|spamhaus|blocked|blacklist|block ?list|policy|reputation|not allowed|denied by|rbl|dnsbl|client host|helo|reverse dns|ptr|\\bspf\\b|temporar|try again|too many|rate|greylist|\\bsender\\b|relay', re.I)
+CHECKER_REFUSED_RE = re.compile('client host|blocked using|spamhaus|spamcop|barracuda|\\bdnsbl\\b|\\brbl\\b|block ?list|black ?list|\\byour (?:ip|network)\\b|\\bip(?: address)?\\b.{0,60}\\b(?:blocked|banned|listed|rejected|reputation)\\b|\\b(?:blocked|banned|rejected)\\b.{0,30}\\b(?:ip|client)\\b|rate.?limit|too many (?:connections|requests|messages)|\\bS31[45]0\\b', re.I)
+NOT_ASKED = "not asked: the server refused the checker's own address"
+
+def checker_refused(text):
+    t = text or ''
+    return NOT_ASKED in t or bool(CHECKER_REFUSED_RE.search(t))
 
 def _dead_text(code, text):
     return 500 <= code < 600 and bool(DEAD_RE.search(text)) and (not BLOCKED_RE.search(text))
@@ -85,6 +92,8 @@ def _probe(addr, timeout):
                 code, msg = s.mail('')
                 if code != 250:
                     last = f"{host} MAIL FROM {code} {msg.decode(errors='replace')[:120]}"
+                    if checker_refused(last):
+                        last = f'{NOT_ASKED} ({last})'
                     continue
                 c1, m1 = s.rcpt(addr)
                 c2, m2 = s.rcpt(f'no-such-{secrets.token_hex(5)}@{dom}')
@@ -121,9 +130,18 @@ def _probe(addr, timeout):
                 return ('exists' if _control_refused(c2, t2, host) else 'unknown', line)
             if _dead_text(c1, t1):
                 return ('dead', line)
+            if checker_refused(t1):
+                ra = remote_answer(addr)
+                if ra and (not checker_refused(ra[1])):
+                    return ra
+                return ('unknown', f'{NOT_ASKED} ({host} {c1} {t1[:160]})')
             return ('unknown', line)
         except (OSError, smtplib.SMTPException) as e:
             last = f'{host}: {type(e).__name__} {str(e)[:120]}'
+    if NOT_ASKED in last:
+        ra = remote_answer(addr)
+        if ra and (not checker_refused(ra[1])):
+            return ra
     return ('unknown', last or 'no MX host answered')
 _RETRY_BUDGET = {'s': 300}
 
