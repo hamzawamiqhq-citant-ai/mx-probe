@@ -19,7 +19,7 @@ def port25_shut(ttl=600):
     _P25.update(at=now, shut=shut)
     return shut
 DEAD_RE = re.compile("\\b5\\.1\\.(0|1|10)\\b|\\b5\\.2\\.1\\b|AS\\(201806281\\)|does ?n[o']t exist|no such user|user unknown|unknown user|not listed in domino|recipient not found|address rejected|invalid recipient|mailbox (is )?(unavailable|disabled|not found)|account (is )?(disabled|inactive)|undeliverable address|not a valid mailbox|no mailbox here", re.I)
-DNS_DEAD_RE = re.compile('\\(NXDOMAIN\\)|publishes a null MX|no MX and no A', re.I)
+DNS_DEAD_RE = re.compile('\\(NXDOMAIN\\b|publishes a null MX|no MX and no A', re.I)
 BLOCKED_RE = re.compile('\\b5\\.7\\.\\d+\\b|spamhaus|blocked|blacklist|block ?list|policy|reputation|not allowed|denied by|rbl|dnsbl|client host|helo|reverse dns|ptr|\\bspf\\b|temporar|try again|too many|rate|greylist|\\bsender\\b|relay', re.I)
 CHECKER_REFUSED_RE = re.compile('client host|blocked using|spamhaus|spamcop|barracuda|\\bdnsbl\\b|\\brbl\\b|block ?list|black ?list|\\byour (?:ip|network)\\b|\\bip(?: address)?\\b.{0,60}\\b(?:blocked|banned|listed|rejected|reputation)\\b|\\b(?:blocked|banned|rejected)\\b.{0,30}\\b(?:ip|client)\\b|rate.?limit|too many (?:connections|requests|messages)|\\bS31[45]0\\b', re.I)
 NOT_ASKED = "not asked: the server refused the checker's own address"
@@ -27,6 +27,9 @@ NOT_ASKED = "not asked: the server refused the checker's own address"
 def checker_refused(text):
     t = text or ''
     return NOT_ASKED in t or bool(CHECKER_REFUSED_RE.search(t))
+
+def target_refused(text):
+    return bool(re.search('\\btarget [45]\\d\\d\\b', text or '')) and (not checker_refused(text))
 
 def _dead_text(code, text):
     return 500 <= code < 600 and bool(DEAD_RE.search(text)) and (not BLOCKED_RE.search(text))
